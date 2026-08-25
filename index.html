@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EcoPulse - Smart Waste Management IoT Dashboard</title>
+  
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- FontAwesome 6 Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <!-- Firebase v9 Compat SDKs (App + Realtime Database) -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+  <!-- Custom Stylesheet -->
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <div class="app-container">
+    
+    <!-- Top Header / Navigation -->
+    <header class="dashboard-header">
+      <div class="brand-section">
+        <div class="brand-icon">
+          <i class="fa-solid fa-trash-can-arrow-up"></i>
+        </div>
+        <div class="brand-info">
+          <h1>EcoPulse IoT Dashboard</h1>
+          <p>Real-Time Campus & City Smart Waste Monitoring</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <!-- Live Connection Status Pill -->
+        <div id="connectionStatusPill" class="connection-pill mock" title="Database Connection Status">
+          <span class="pulse-dot"></span>
+          <span id="connectionStatusText">Demo Mode (Mock Data)</span>
+        </div>
+
+        <!-- Audio Alert Toggle -->
+        <button id="audioAlertBtn" class="btn btn-secondary btn-icon-only" title="Toggle Sound Alerts on Overflow">
+          <i class="fa-solid fa-volume-high" id="audioIcon"></i>
+        </button>
+
+        <!-- Firebase Config Modal Trigger -->
+        <button id="openConfigBtn" class="btn btn-secondary">
+          <i class="fa-solid fa-fire"></i>
+          <span>Firebase Setup</span>
+        </button>
+
+        <!-- Add Bin Modal Trigger -->
+        <button id="openAddBinBtn" class="btn btn-primary">
+          <i class="fa-solid fa-plus"></i>
+          <span>Add Smart Bin</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Hackathon Presentation / IoT Simulator Showcase Toolbar -->
+    <section class="hackathon-bar">
+      <div class="hackathon-title">
+        <span class="badge-tag"><i class="fa-solid fa-microchip"></i> Hackathon Demo Suite</span>
+        <span>Simulate IoT Telemetry in Realtime</span>
+      </div>
+
+      <div class="sim-controls">
+        <!-- Live Telemetry Toggle -->
+        <label class="toggle-wrapper" title="Automatically updates bin waste levels every 3.5 seconds">
+          <span class="switch">
+            <input type="checkbox" id="liveSimToggle">
+            <span class="slider"></span>
+          </span>
+          <span id="simToggleLabel">Live Sensor Stream: <strong>OFF</strong></span>
+        </label>
+
+        <!-- Quick Demo Triggers -->
+        <button id="triggerOverflowBtn" class="btn btn-outline-danger btn-sm" title="Sets a random bin above 85% to demonstrate emergency alerts">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+          <span>Trigger Overflow</span>
+        </button>
+
+        <button id="dispatchTrucksBtn" class="btn btn-secondary btn-sm" title="Dispatches trucks and empties critical bins">
+          <i class="fa-solid fa-truck-fast"></i>
+          <span>Dispatch & Empty</span>
+        </button>
+
+        <button id="resetDataBtn" class="btn btn-secondary btn-sm" title="Reset dataset to initial campus sample bins">
+          <i class="fa-solid fa-rotate-left"></i>
+          <span>Reset Data</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Summary KPI Cards Grid (4 Cards: Total, Normal, Almost Full, Overflowing) -->
+    <section class="stats-grid">
+      
+      <!-- 1. Total Bins Card -->
+      <div class="stat-card total">
+        <div class="stat-card-header">
+          <span class="stat-title">Total Smart Bins</span>
+          <div class="stat-icon"><i class="fa-solid fa-dumpster"></i></div>
+        </div>
+        <div class="stat-value-row">
+          <span class="stat-value" id="totalBinsCount">0</span>
+          <span class="stat-percentage" id="activeNodesRatio">100% Online</span>
+        </div>
+        <div class="stat-card-footer">
+          <span><i class="fa-solid fa-gauge-high"></i> Avg Fill: <strong id="avgFillPercent">0%</strong></span>
+          <span id="totalCapacityText">0 Liters</span>
+        </div>
+      </div>
+
+      <!-- 2. Normal Bins Card (Green Indicator <= 60%) -->
+      <div class="stat-card normal">
+        <div class="stat-card-header">
+          <span class="stat-title">Normal (0 - 60%)</span>
+          <div class="stat-icon"><i class="fa-solid fa-circle-check"></i></div>
+        </div>
+        <div class="stat-value-row">
+          <span class="stat-value" id="normalBinsCount">0</span>
+          <span class="stat-percentage" id="normalBinsPercent">0%</span>
+        </div>
+        <div class="stat-card-footer">
+          <span><i class="fa-solid fa-shield-halved"></i> Optimal Capacity</span>
+          <span>No Action Needed</span>
+        </div>
+      </div>
+
+      <!-- 3. Almost Full Bins Card (Yellow Indicator 61 - 85%) -->
+      <div class="stat-card warning">
+        <div class="stat-card-header">
+          <span class="stat-title">Almost Full (61 - 85%)</span>
+          <div class="stat-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+        </div>
+        <div class="stat-value-row">
+          <span class="stat-value" id="warningBinsCount">0</span>
+          <span class="stat-percentage" id="warningBinsPercent">0%</span>
+        </div>
+        <div class="stat-card-footer">
+          <span><i class="fa-solid fa-calendar-check"></i> Attention Required</span>
+          <span>Schedule Route</span>
+        </div>
+      </div>
+
+      <!-- 4. Overflowing Bins Card (Red Indicator > 85%) -->
+      <div class="stat-card danger">
+        <div class="stat-card-header">
+          <span class="stat-title">Overflowing (> 85%)</span>
+          <div class="stat-icon"><i class="fa-solid fa-bell"></i></div>
+        </div>
+        <div class="stat-value-row">
+          <span class="stat-value" id="overflowBinsCount">0</span>
+          <span class="stat-percentage" id="overflowBinsPercent">0%</span>
+        </div>
+        <div class="stat-card-footer">
+          <span><i class="fa-solid fa-truck-pickup"></i> Urgent Priority</span>
+          <span>Immediate Pickup</span>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- Analytics & Visualizations Grid -->
+    <section class="analytics-grid">
+      
+      <!-- Real-time Waste Level Bar Chart -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title"><i class="fa-solid fa-chart-column"></i> Live Waste Level per Bin (%)</h2>
+            <p class="card-subtitle">Real-time ultrasonic sensor readings across campus locations</p>
+          </div>
+          <div class="filter-pills">
+            <span class="type-badge"><i class="fa-solid fa-circle-info"></i> Red Line = 85% Overflow Threshold</span>
+          </div>
+        </div>
+        <div class="chart-container">
+          <canvas id="wasteLevelsChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Donut Status Chart & Telemetry Activity Feed -->
+      <div class="charts-subgrid">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title"><i class="fa-solid fa-chart-pie"></i> Capacity Breakdown</h2>
+            <span class="badge-tag">Status Ratio</span>
+          </div>
+          <div class="chart-container" style="height: 180px;">
+            <canvas id="statusDonutChart"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title"><i class="fa-solid fa-satellite-dish"></i> Live IoT Event Log</h2>
+            <span class="card-subtitle" id="lastEventTime">Streaming</span>
+          </div>
+          <div class="activity-feed" id="activityFeedList">
+            <!-- Dynamic feed items injected by JS -->
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- Smart Bins Data Table Section -->
+    <section class="table-section">
+      <div class="table-toolbar">
+        <!-- Search Input -->
+        <div class="search-box">
+          <i class="fa-solid fa-magnifying-glass search-icon"></i>
+          <input type="text" id="binSearchInput" class="search-input" placeholder="Search by Bin ID, Location, or Zone...">
+        </div>
+
+        <!-- Filter Pills (All, Normal, Almost Full, Overflowing) -->
+        <div class="filter-pills">
+          <button class="filter-btn active" data-filter="all">All Bins</button>
+          <button class="filter-btn" data-filter="Normal">
+            <span style="color: #34d399;">●</span> Normal
+          </button>
+          <button class="filter-btn" data-filter="Almost Full">
+            <span style="color: #fbbf24;">●</span> Almost Full
+          </button>
+          <button class="filter-btn" data-filter="Overflowing">
+            <span style="color: #f87171;">●</span> Overflowing
+          </button>
+        </div>
+
+        <!-- Export Action -->
+        <button id="exportCsvBtn" class="btn btn-secondary btn-sm" title="Export current bins data to CSV spreadsheet">
+          <i class="fa-solid fa-file-csv"></i> Export CSV
+        </button>
+      </div>
+
+      <!-- Main Data Table -->
+      <div class="table-responsive">
+        <table class="bins-table">
+          <thead>
+            <tr>
+              <th class="sortable" data-sort="id">Bin ID <i class="fa-solid fa-sort"></i></th>
+              <th class="sortable" data-sort="location">Location & Zone <i class="fa-solid fa-sort"></i></th>
+              <th>Waste Type</th>
+              <th class="sortable" data-sort="level">Waste Level (%) <i class="fa-solid fa-sort"></i></th>
+              <th class="sortable" data-sort="status">Status (Indicator) <i class="fa-solid fa-sort"></i></th>
+              <th>Collection Status</th>
+              <th>Battery</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="binsTableBody">
+            <!-- Dynamic rows rendered by JS -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- 1. Firebase Configuration Modal -->
+  <div class="modal-overlay" id="firebaseConfigModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title"><i class="fa-solid fa-fire" style="color: #f97316;"></i> Firebase Realtime Database Setup</h3>
+        <button class="modal-close" id="closeConfigModalBtn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 0.84rem; color: var(--text-secondary); margin-bottom: 1rem;">
+          Connect your Firebase Realtime Database to receive live sensor data directly from IoT microcontrollers (ESP32 / NodeMCU / Arduino).
+        </p>
+
+        <div class="form-group">
+          <label class="form-label">Database URL *</label>
+          <input type="url" id="fbDbUrlInput" class="form-input" placeholder="https://your-project-default-rtdb.firebaseio.com">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">API Key *</label>
+            <input type="text" id="fbApiKeyInput" class="form-input" placeholder="AIzaSy...">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Project ID *</label>
+            <input type="text" id="fbProjectIdInput" class="form-input" placeholder="smart-waste-hackathon">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Storage Bucket (Optional)</label>
+          <input type="text" id="fbStorageBucketInput" class="form-input" placeholder="smart-waste.appspot.com">
+        </div>
+
+        <div style="margin-top: 1rem;">
+          <span style="font-size: 0.78rem; font-weight: 600; color: var(--text-muted);">IoT REST API Endpoint Example:</span>
+          <div class="code-snippet">
+            PUT https://&lt;PROJECT-ID&gt;.firebaseio.com/bins/BIN-101.json<br>
+            Payload: {"level": 78, "lastUpdated": "2026-08-25T13:30:00Z"}
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="disconnectFbBtn" class="btn btn-secondary btn-sm">Use Mock Mode</button>
+        <button id="saveFbConfigBtn" class="btn btn-primary btn-sm">Save & Connect</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Add New Smart Bin Modal -->
+  <div class="modal-overlay" id="addBinModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title"><i class="fa-solid fa-plus-circle" style="color: #10b981;"></i> Deploy New Smart Bin</h3>
+        <button class="modal-close" id="closeAddBinModalBtn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Bin ID *</label>
+            <input type="text" id="newBinId" class="form-input" placeholder="e.g. BIN-109">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Waste Type *</label>
+            <select id="newBinType" class="form-select">
+              <option value="General Waste">General Waste</option>
+              <option value="Organic Waste">Organic Waste</option>
+              <option value="Recyclable">Recyclable (Plastic/Paper)</option>
+              <option value="E-Waste">E-Waste</option>
+              <option value="Hazardous / Bio">Hazardous / Bio</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Location Name *</label>
+          <input type="text" id="newBinLocation" class="form-input" placeholder="e.g. Science Complex - Courtyard">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Zone / Area</label>
+            <input type="text" id="newBinZone" class="form-input" placeholder="e.g. Academic Zone">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Capacity (Liters)</label>
+            <input type="number" id="newBinCapacity" class="form-input" value="120" min="20" max="1000">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Initial Waste Level (%)</label>
+            <input type="number" id="newBinLevel" class="form-input" value="25" min="0" max="100">
+          </div>
+          <div class="form-group">
+            <label class="form-label">IoT Sensor Battery (%)</label>
+            <input type="number" id="newBinBattery" class="form-input" value="100" min="10" max="100">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="cancelAddBinBtn" class="btn btn-secondary btn-sm">Cancel</button>
+        <button id="submitAddBinBtn" class="btn btn-primary btn-sm">Deploy Bin</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Alert Notifications Container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- Scripts -->
+  <script src="firebase-config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

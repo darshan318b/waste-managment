@@ -1,0 +1,14 @@
+{
+  "name": "ecopulse-smart-waste-dashboard",
+  "version": "1.0.0",
+  "description": "Smart Waste Management IoT Dashboard",
+  "main": "index.html",
+  "scripts": {
+    "start": "serve .",
+    "dev": "serve ."
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "serve": "^14.2.3"
+  }
+}
